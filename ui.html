@@ -1,0 +1,738 @@
+<meta charset="utf-8">
+<style>
+  :root { --bg: var(--figma-color-bg, #fff); --fg: var(--figma-color-text, #111); --mute: var(--figma-color-text-secondary, #777);
+          --line: var(--figma-color-border, #e5e5e5); --accent: var(--figma-color-bg-brand, #0d99ff); }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 12px; font: 11px/1.4 Inter, -apple-system, "PingFang SC", sans-serif; color: var(--fg); background: var(--bg); }
+  h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 600; color: var(--mute); text-transform: uppercase; letter-spacing: .04em; }
+  h3:first-child { margin-top: 0; }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .seg button { flex: 1; border: 0; padding: 6px 0; background: transparent; color: var(--fg); cursor: pointer; font: inherit; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button.on { background: var(--fg); color: var(--bg); }
+  .row { display: grid; grid-template-columns: 56px 1fr 44px; gap: 8px; align-items: center; margin: 6px 0; }
+  .row input[type=number] { width: 100%; padding: 3px 4px; border: 1px solid var(--line); border-radius: 4px; background: transparent; color: var(--fg); font: inherit; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  label.chk { display: flex; align-items: center; gap: 6px; margin: 5px 0; cursor: pointer; }
+  #custom { display: none; margin-top: 6px; align-items: center; gap: 6px; }
+  #custom.show { display: flex; }
+  #custom input[type=text] { flex: 1; padding: 3px 4px; border: 1px solid var(--line); border-radius: 4px; background: transparent; color: var(--fg); font: inherit; }
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 14px; }
+  .actions button { padding: 8px; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: var(--fg); cursor: pointer; font: inherit; }
+  .actions .primary { grid-column: span 2; background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  #status, #fstatus { margin-top: 10px; color: var(--mute); text-align: center; }
+  .tabs { display: flex; gap: 4px; margin: -12px -12px 12px; padding: 8px 12px 0; border-bottom: 1px solid var(--line); }
+  .tabs button { border: 0; background: transparent; color: var(--mute); padding: 6px 8px 8px; cursor: pointer; font: inherit; font-weight: 600; border-bottom: 2px solid transparent; }
+  .tabs button.on { color: var(--fg); border-bottom-color: var(--fg); }
+  .panel { display: none; } .panel.on { display: block; }
+  .field { display: grid; grid-template-columns: 56px 1fr; gap: 8px; align-items: center; margin: 6px 0; }
+  .field input[type=text], .field input[type=number], .field select { width: 100%; padding: 3px 4px; border: 1px solid var(--line); border-radius: 4px; background: transparent; color: var(--fg); font: inherit; }
+  .trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .trio input { width: 100%; padding: 3px 4px; border: 1px solid var(--line); border-radius: 4px; background: transparent; color: var(--fg); font: 12px monospace; text-align: center; }
+  #fcustom { display: none; } #fcustom.show { display: grid; }
+  #fpreview { margin-top: 10px; background: #000; border-radius: 4px; overflow: auto; max-height: 320px; }
+  .hint { color: var(--mute); margin: 2px 0 0; }
+  .field input[type=color] { width: 100%; height: 22px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: transparent; }
+  #pxtop { position: sticky; top: 0; z-index: 2; background: var(--bg); padding-bottom: 6px; margin-bottom: 4px; }
+  #pxpreview { width: 100%; height: 180px; display: block; border: 1px solid var(--line); border-radius: 4px; background: #e9e9e9; }
+  #pxstatus { margin-top: 4px; color: var(--mute); text-align: center; }
+  #panel-px .actions { grid-template-columns: 1fr 1fr; }
+</style>
+
+<div class="tabs"><button data-tab="bg" class="on">背景块</button><button data-tab="frame">ASCII 边框</button><button data-tab="px">像素图像</button></div>
+<div class="panel on" id="panel-bg">
+<h3>背景颜色</h3>
+<div class="seg" id="color">
+  <button data-v="black">黑</button><button data-v="white">白</button><button data-v="highlight">荧光</button><button data-v="custom">自定义</button>
+</div>
+<div id="custom"><input type="color" id="customPick"><input type="text" id="customHex" maxlength="7"></div>
+
+<h3>尺寸</h3>
+<div class="row"><span>左右边距</span><input type="range" min="0" max="80" step="1" data-k="padX"><input type="number" data-k="padX"></div>
+<div class="row"><span>上下边距</span><input type="range" min="-20" max="40" step="0.5" data-k="padY"><input type="number" data-k="padY"></div>
+<div class="row"><span>圆角</span><input type="range" min="0" max="40" step="1" data-k="radius"><input type="number" data-k="radius"></div>
+<div class="row"><span>不透明度</span><input type="range" min="0" max="100" step="1" data-k="opacity"><input type="number" data-k="opacity"></div>
+
+<h3>形状</h3>
+<div class="seg" id="mode"><button data-v="line">逐行</button><button data-v="block">整块</button></div>
+<label class="chk"><input type="checkbox" data-k="merge">合并为一个形状（布尔并集）</label>
+<label class="chk"><input type="checkbox" data-k="skipEmpty">跳过空行</label>
+<label class="chk"><input type="checkbox" data-k="invertText">文字自动反色</label>
+<label class="chk"><input type="checkbox" data-k="live">实时跟随（改字/改样式自动更新）</label>
+
+<div class="actions">
+  <button class="primary" id="apply">生成 / 更新背景</button>
+  <button id="remove">移除背景</button>
+  <button id="refresh">刷新本页全部</button>
+</div>
+<div id="status">选中文本图层</div>
+</div>
+
+<div class="panel" id="panel-frame">
+<h3>边框</h3>
+<div class="seg" id="fsides"><button data-v="all">四周</button><button data-v="tb">只要上下</button><button data-v="lr">只要两边</button></div>
+<h3>字符</h3>
+<div class="seg" id="fpreset">
+  <button data-v="ascii">+-|</button><button data-v="single">┌─┐</button><button data-v="double">╔═╗</button><button data-v="hash">#</button><button data-v="custom">自定义</button>
+</div>
+<div class="trio" id="fcustom" style="margin-top:6px">
+  <input type="text" maxlength="2" data-f="corner" title="角"><input type="text" maxlength="2" data-f="h" title="横"><input type="text" maxlength="2" data-f="v" title="竖">
+</div>
+<h3>内容</h3>
+<div class="field"><span>标题</span><input type="text" data-f="title" placeholder="嵌入上边框，可留空"></div>
+<div class="field"><span>标题位置</span><select data-f="titleAlign"><option value="center">居中</option><option value="left">靠左</option></select></div>
+<div class="field"><span>边框前缀</span><input type="text" data-f="prefix" placeholder="例如 # "></div>
+<div class="field"><span>边框后缀</span><input type="text" data-f="suffix" placeholder="例如 #"></div>
+<div class="row"><span>左右空格</span><input type="range" min="0" max="8" step="1" data-f="padX"><input type="number" data-f="padX"></div>
+<div class="row"><span>上下空行</span><input type="range" min="0" max="4" step="1" data-f="padY"><input type="number" data-f="padY"></div>
+<div class="row"><span>列宽</span><input type="range" min="0" max="120" step="1" data-f="cols"><input type="number" data-f="cols"></div>
+<div style="color:var(--mute);margin-top:-2px">列宽 0 = 按原文本当前折行</div>
+<div class="row"><span>间距</span><input type="range" min="0" max="200" step="4" data-f="gap"><input type="number" data-f="gap"></div>
+<label class="chk"><input type="checkbox" data-f="cjkWide">中文按 2 列宽计算</label>
+<label class="chk"><input type="checkbox" data-f="autoBg">生成后自动加整块背景（用「背景块」页的颜色/边距）</label>
+<label class="chk"><input type="checkbox" data-f="live">实时跟随原文本</label>
+<div id="fpreview"></div>
+<div class="actions">
+  <button class="primary" id="fapply">生成 / 更新边框文本</button>
+  <button id="fremove" style="grid-column: span 2">移除边框文本</button>
+</div>
+<div id="fstatus">选中文本图层</div>
+</div>
+
+<div class="panel" id="panel-px">
+<div id="pxtop">
+  <canvas id="pxpreview" width="552" height="360"></canvas>
+  <div id="pxstatus">选中一张图片或任意图层</div>
+</div>
+
+<h3>主体（怎么把人物从背景里分出来）</h3>
+<div class="seg" data-seg="subject"><button data-v="auto">自动</button><button data-v="alpha">透明底</button><button data-v="bg">去背景色</button><button data-v="lum">按亮度</button></div>
+<div id="pxbg">
+  <div class="row"><span>背景容差</span><input type="range" min="0" max="60" step="1" data-p="bgTol"><input type="number" data-p="bgTol"></div>
+  <label class="chk"><input type="checkbox" data-p="bgInner">主体内部和背景同色的地方也去掉</label>
+</div>
+<div class="row"><span>像素大小</span><input type="range" min="1" max="60" step="1" data-p="cell"><input type="number" data-p="cell"></div>
+<div class="row"><span>去小碎块</span><input type="range" min="0" max="200" step="1" data-p="minIsland"><input type="number" data-p="minIsland"></div>
+
+<h3>填充范围（主体里哪些地方填色）</h3>
+<div class="row"><span>亮度阈值</span><input type="range" min="0" max="100" step="1" data-p="thr"><input type="number" data-p="thr"></div>
+<label class="chk"><input type="checkbox" data-p="invert">反相（填亮的部分）</label>
+<div class="hint">阈值 100 = 填满整个主体；调低只填暗的部分</div>
+
+<h3>噪点（从填充里挖掉）</h3>
+<div class="row"><span>数量</span><input type="range" min="0" max="100" step="1" data-p="noise"><input type="number" data-p="noise"></div>
+<div class="row"><span>颗粒大小</span><input type="range" min="1" max="20" step="1" data-p="grain"><input type="number" data-p="grain"></div>
+<div class="row"><span>随机种子</span><input type="range" min="1" max="999" step="1" data-p="seed"><input type="number" data-p="seed"></div>
+<div class="seg" id="pxedge"><button data-v="0">全图</button><button data-v="1">集中在边缘</button></div>
+<div class="row" id="pxedgew"><span>边缘宽度</span><input type="range" min="1" max="40" step="1" data-p="edgeW"><input type="number" data-p="edgeW"></div>
+
+<h3>填充层</h3>
+<label class="chk"><input type="checkbox" data-p="showFill">生成填充层</label>
+<div class="field"><span>颜色</span><input type="color" data-p="fillColor"></div>
+<div class="row"><span>不透明度</span><input type="range" min="0" max="100" step="1" data-p="fillOpacity"><input type="number" data-p="fillOpacity"></div>
+
+<h3>描线层</h3>
+<label class="chk"><input type="checkbox" data-p="showLine">生成描线层</label>
+<div class="field"><span>颜色</span><input type="color" data-p="lineColor"></div>
+<div class="row"><span>粗细</span><input type="range" min="0.5" max="12" step="0.5" data-p="lineWeight"><input type="number" data-p="lineWeight"></div>
+<div class="row"><span>偏移 X</span><input type="range" min="-300" max="300" step="1" data-p="offX"><input type="number" data-p="offX"></div>
+<div class="row"><span>偏移 Y</span><input type="range" min="-300" max="300" step="1" data-p="offY"><input type="number" data-p="offY"></div>
+<div class="row"><span>外扩格数</span><input type="range" min="-5" max="10" step="1" data-p="expand"><input type="number" data-p="expand"></div>
+<div class="seg" data-seg="lineFrom" style="margin:6px 0"><button data-v="subject">沿主体外轮廓</button><button data-v="fill">沿填充形状</button></div>
+<label class="chk"><input type="checkbox" data-p="lineOwn">描线用独立的像素大小和阈值</label>
+<div id="pxown">
+  <div class="row"><span>像素大小</span><input type="range" min="1" max="80" step="1" data-p="lineCell"><input type="number" data-p="lineCell"></div>
+  <div class="row"><span>亮度阈值</span><input type="range" min="0" max="100" step="1" data-p="lineThr"><input type="number" data-p="lineThr"></div>
+</div>
+
+<div class="actions">
+  <button class="primary" id="pxapply">生成 / 更新</button>
+  <button id="pxreload">重新读取原图</button>
+  <button id="pxremove">移除</button>
+</div>
+</div>
+
+<script id="pxcore">
+  // ----- pixel image core (pure functions) -----
+  function pxHash(x, y, seed) {
+    let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(seed, 1442695041)) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+  }
+  // average the image into cells of `cell` layer units (at most 200 x 200 cells)
+  function pxGrid(img, W, H, cell) {
+    cell = Math.max(cell, 0.5, W / 200, H / 200);
+    const cols = Math.max(1, Math.ceil(W / cell - 1e-6)), rows = Math.max(1, Math.ceil(H / cell - 1e-6));
+    const sx = img.width / W, sy = img.height / H, d = img.data;
+    const N = cols * rows, lum = new Float32Array(N), alpha = new Float32Array(N);
+    const cr = new Float32Array(N), cg = new Float32Array(N), cb = new Float32Array(N);
+    for (let j = 0; j < rows; j++) {
+      const y0 = Math.floor(j * cell * sy), y1 = Math.min(img.height, Math.max(y0 + 1, Math.floor((j + 1) * cell * sy)));
+      for (let i = 0; i < cols; i++) {
+        const x0 = Math.floor(i * cell * sx), x1 = Math.min(img.width, Math.max(x0 + 1, Math.floor((i + 1) * cell * sx)));
+        let sa = 0, sr = 0, sg = 0, sb = 0, n = 0;
+        for (let y = y0; y < y1; y++) {
+          for (let x = x0; x < x1; x++) {
+            const k = (y * img.width + x) * 4, a = d[k + 3] / 255;
+            sa += a; sr += a * d[k]; sg += a * d[k + 1]; sb += a * d[k + 2]; n++;
+          }
+        }
+        const q = j * cols + i, w = sa > 0 ? 1 / (sa * 255) : 0;
+        alpha[q] = n ? sa / n : 0;
+        cr[q] = sa > 0 ? sr * w : 1; cg[q] = sa > 0 ? sg * w : 1; cb[q] = sa > 0 ? sb * w : 1;
+        lum[q] = 0.2126 * cr[q] + 0.7152 * cg[q] + 0.0722 * cb[q];
+      }
+    }
+    return { cols, rows, cell, lum, alpha, cr, cg, cb };
+  }
+  function pxMask(g, thr, invert) {
+    const m = new Uint8Array(g.cols * g.rows), t = thr / 100;
+    for (let i = 0; i < m.length; i++) {
+      if (g.alpha[i] < 0.5) continue;
+      m[i] = (invert ? g.lum[i] >= 1 - t : g.lum[i] <= t) ? 1 : 0;
+    }
+    return m;
+  }
+  // most common colour along the image border = background colour
+  function pxBorderBg(g) {
+    const { cols, rows } = g, bins = new Map(), cells = [];
+    for (let x = 0; x < cols; x++) { cells.push(x); if (rows > 1) cells.push((rows - 1) * cols + x); }
+    for (let y = 1; y < rows - 1; y++) { cells.push(y * cols); if (cols > 1) cells.push(y * cols + cols - 1); }
+    let best = null;
+    for (const i of cells) {
+      if (g.alpha[i] < 0.5) continue;
+      const k = (g.cr[i] * 7.99 | 0) << 6 | (g.cg[i] * 7.99 | 0) << 3 | (g.cb[i] * 7.99 | 0);
+      let e = bins.get(k); if (!e) bins.set(k, e = [0, 0, 0, 0]);
+      e[0]++; e[1] += g.cr[i]; e[2] += g.cg[i]; e[3] += g.cb[i];
+      if (!best || e[0] > best[0]) best = e;
+    }
+    return { cells, color: best ? [best[1] / best[0], best[2] / best[0], best[3] / best[0]] : null };
+  }
+  function pxColorDist(g, i, c) {
+    const a = g.cr[i] - c[0], b = g.cg[i] - c[1], d = g.cb[i] - c[2];
+    return Math.sqrt((a * a + b * b + d * d) / 3);
+  }
+  // which cells belong to the subject: by transparency, by removing the background colour, or by brightness only
+  function pxSubject(g, p) {
+    const N = g.cols * g.rows, m = new Uint8Array(N), tol = Math.max(0, p.bgTol) / 100;
+    let mode = p.subject || 'auto', bg = null;
+    if (mode === 'auto' || mode === 'bg') bg = pxBorderBg(g);
+    if (mode === 'auto') {
+      let clear = 0;
+      for (let i = 0; i < N; i++) if (g.alpha[i] < 0.5) clear++;
+      if (clear >= N * 0.02) mode = 'alpha';
+      else {
+        let same = 0;
+        if (bg.color) for (const i of bg.cells) if (g.alpha[i] >= 0.5 && pxColorDist(g, i, bg.color) <= tol) same++;
+        mode = same >= bg.cells.length * 0.6 ? 'bg' : 'lum';
+      }
+    }
+    if (mode === 'bg' && !bg.color) mode = 'alpha';
+    if (mode === 'lum') return { m: null, mode };
+    if (mode === 'alpha') { for (let i = 0; i < N; i++) m[i] = g.alpha[i] >= 0.5 ? 1 : 0; return { m, mode }; }
+    const back = new Uint8Array(N);
+    for (let i = 0; i < N; i++) back[i] = g.alpha[i] < 0.5 || pxColorDist(g, i, bg.color) <= tol ? 1 : 0;
+    if (p.bgInner) { for (let i = 0; i < N; i++) m[i] = back[i] ? 0 : 1; return { m, mode, bg: bg.color }; }
+    // only background that is connected to the border is removed, so same-coloured areas inside the subject stay
+    const out = new Uint8Array(N), stack = new Int32Array(N), cols = g.cols, rows = g.rows;
+    let top = 0;
+    for (const i of bg.cells) if (back[i] && !out[i]) { out[i] = 1; stack[top++] = i; }
+    while (top) {
+      const c = stack[--top], x = c % cols, y = (c - x) / cols;
+      if (x > 0 && back[c - 1] && !out[c - 1]) { out[c - 1] = 1; stack[top++] = c - 1; }
+      if (x < cols - 1 && back[c + 1] && !out[c + 1]) { out[c + 1] = 1; stack[top++] = c + 1; }
+      if (y > 0 && back[c - cols] && !out[c - cols]) { out[c - cols] = 1; stack[top++] = c - cols; }
+      if (y < rows - 1 && back[c + cols] && !out[c + cols]) { out[c + cols] = 1; stack[top++] = c + cols; }
+    }
+    for (let i = 0; i < N; i++) m[i] = out[i] || g.alpha[i] < 0.5 ? 0 : 1;
+    return { m, mode, bg: bg.color };
+  }
+  // subject = silhouette of the figure, fill = the part of it that passes the brightness threshold
+  function pxMasks(img, W, H, p, cell, thr) {
+    const g = pxGrid(img, W, H, cell), sub = pxSubject(g, p);
+    const tone = pxMask(g, thr, p.invert);
+    if (!sub.m) { const m = pxIslands(tone, g.cols, g.rows, p.minIsland); return { g, subject: m, fill: m, mode: sub.mode }; }
+    const subject = pxIslands(sub.m, g.cols, g.rows, p.minIsland);
+    for (let i = 0; i < tone.length; i++) tone[i] = tone[i] && subject[i] ? 1 : 0;
+    return { g, subject, fill: pxIslands(tone, g.cols, g.rows, p.minIsland), mode: sub.mode };
+  }
+  function pxIslands(m, cols, rows, minArea) {
+    if (minArea <= 1) return m;
+    const seen = new Uint8Array(m.length), stack = new Int32Array(m.length);
+    for (let s = 0; s < m.length; s++) {
+      if (!m[s] || seen[s]) continue;
+      let top = 0, n = 0; stack[top++] = s; seen[s] = 1;
+      const comp = [];
+      while (top) {
+        const c = stack[--top]; comp.push(c); n++;
+        const x = c % cols, y = (c - x) / cols;
+        if (x > 0 && m[c - 1] && !seen[c - 1]) { seen[c - 1] = 1; stack[top++] = c - 1; }
+        if (x < cols - 1 && m[c + 1] && !seen[c + 1]) { seen[c + 1] = 1; stack[top++] = c + 1; }
+        if (y > 0 && m[c - cols] && !seen[c - cols]) { seen[c - cols] = 1; stack[top++] = c - cols; }
+        if (y < rows - 1 && m[c + cols] && !seen[c + cols]) { seen[c + cols] = 1; stack[top++] = c + cols; }
+      }
+      if (n < minArea) for (const c of comp) m[c] = 0;
+    }
+    return m;
+  }
+  // k > 0 grows the shape by k cells (grid is padded), k < 0 shrinks it
+  function pxExpand(m, cols, rows, k) {
+    k = Math.round(k);
+    if (!k) return { m, cols, rows, pad: 0 };
+    const pad = k > 0 ? k : 0, C = cols + 2 * pad, R = rows + 2 * pad;
+    let cur = new Uint8Array(C * R);
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) cur[(y + pad) * C + x + pad] = m[y * cols + x];
+    const grow = k > 0;
+    for (let it = 0; it < Math.abs(k); it++) {
+      const nx = new Uint8Array(C * R);
+      for (let y = 0; y < R; y++) for (let x = 0; x < C; x++) {
+        let v = grow ? 0 : 1;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const xx = x + dx, yy = y + dy;
+          const on = xx >= 0 && yy >= 0 && xx < C && yy < R ? cur[yy * C + xx] : 0;
+          if (grow) { if (on) v = 1; } else if (!on) v = 0;
+        }
+        nx[y * C + x] = v;
+      }
+      cur = nx;
+    }
+    return { m: cur, cols: C, rows: R, pad };
+  }
+  function pxNoise(m, cols, rows, p) {
+    const amount = p.noise / 100;
+    if (amount <= 0) return m;
+    const out = m.slice(), g = Math.max(1, Math.round(p.grain));
+    let dist = null;
+    if (p.noiseEdge) {
+      dist = new Int32Array(m.length);
+      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+        const i = y * cols + x;
+        dist[i] = m[i] ? Math.min(x > 0 ? dist[i - 1] : 0, y > 0 ? dist[i - cols] : 0) + 1 : 0;
+      }
+      for (let y = rows - 1; y >= 0; y--) for (let x = cols - 1; x >= 0; x--) {
+        const i = y * cols + x;
+        if (m[i]) dist[i] = Math.min(dist[i], (x < cols - 1 ? dist[i + 1] : 0) + 1, (y < rows - 1 ? dist[i + cols] : 0) + 1);
+      }
+    }
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      const i = y * cols + x;
+      if (!m[i]) continue;
+      const coarse = pxHash(Math.floor(x / g), Math.floor(y / g), p.seed);
+      const n = g > 1 ? coarse * 0.7 + pxHash(x, y, p.seed + 101) * 0.3 : coarse;
+      const w = dist ? Math.max(0, Math.min(1, 1 - (dist[i] - 1) / Math.max(1, p.edgeW))) : 1;
+      if (n < amount * w) out[i] = 0;
+    }
+    return out;
+  }
+  // boundary of the mask as closed loops of grid vertices (shape on the right-hand side)
+  function pxTrace(m, cols, rows) {
+    const VC = cols + 1, out = new Uint8Array(VC * (rows + 1));
+    const on = (x, y) => x >= 0 && y >= 0 && x < cols && y < rows && m[y * cols + x];
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      if (!m[y * cols + x]) continue;
+      if (!on(x, y - 1)) out[y * VC + x] |= 1;            // top edge, heading right
+      if (!on(x + 1, y)) out[y * VC + x + 1] |= 2;        // right edge, heading down
+      if (!on(x, y + 1)) out[(y + 1) * VC + x + 1] |= 4;  // bottom edge, heading left
+      if (!on(x - 1, y)) out[(y + 1) * VC + x] |= 8;      // left edge, heading up
+    }
+    const DX = [1, 0, -1, 0], DY = [0, 1, 0, -1], loops = [];
+    for (let s = 0; s < out.length; s++) {
+      while (out[s]) {
+        let d = 0; while (!(out[s] & (1 << d))) d++;
+        let v = s, prev = -1;
+        const pts = [];
+        do {
+          out[v] &= ~(1 << d);
+          if (d !== prev) pts.push([v % VC, (v - v % VC) / VC]);
+          prev = d;
+          v += DX[d] + DY[d] * VC;
+          const r = (d + 1) % 4, l = (d + 3) % 4;
+          d = out[v] & (1 << r) ? r : out[v] & (1 << d) ? d : out[v] & (1 << l) ? l : -1;
+        } while (v !== s && d >= 0);
+        if (pts.length > 2 && prev === pxDir(pts[0], pts[1])) pts.shift();
+        if (pts.length > 2) loops.push(pts);
+      }
+    }
+    return loops;
+  }
+  function pxDir(a, b) { return b[0] > a[0] ? 0 : b[1] > a[1] ? 1 : b[0] < a[0] ? 2 : 3; }
+  function pxPath(loops, cell, ox, oy) {
+    if (!loops.length) return null;
+    let minX = Infinity, minY = Infinity;
+    for (const l of loops) for (const q of l) { if (q[0] < minX) minX = q[0]; if (q[1] < minY) minY = q[1]; }
+    const f = (v) => String(Math.round(v * 100) / 100);
+    const parts = [];
+    for (const l of loops) {
+      for (let i = 0; i < l.length; i++) parts.push((i ? 'L ' : 'M ') + f((l[i][0] - minX) * cell) + ' ' + f((l[i][1] - minY) * cell));
+      parts.push('Z');
+    }
+    return { data: parts.join(' '), x: minX * cell + ox, y: minY * cell + oy };
+  }
+  function pxCompute(img, W, H, p) {
+    const A = pxMasks(img, W, H, p, p.cell, p.thr), g = A.g;
+    let fill = null, line = null;
+    if (p.showFill || !p.showLine) fill = pxPath(pxTrace(pxNoise(A.fill, g.cols, g.rows, p), g.cols, g.rows), g.cell, 0, 0);
+    if (p.showLine) {
+      const B = p.lineOwn ? pxMasks(img, W, H, p, p.lineCell, p.lineThr) : A, gl = B.g;
+      const e = pxExpand(p.lineFrom === 'fill' ? B.fill : B.subject, gl.cols, gl.rows, p.expand);
+      line = pxPath(pxTrace(e.m, e.cols, e.rows), gl.cell, -e.pad * gl.cell, -e.pad * gl.cell);
+    }
+    return { fill, line, cols: g.cols, rows: g.rows, cell: g.cell, mode: A.mode };
+  }
+</script>
+<script>
+  let s = {};
+  let linked = 0;
+  let timer = null;
+  const $ = (q) => document.querySelector(q);
+  const $$ = (q) => Array.from(document.querySelectorAll(q));
+  const send = (m) => parent.postMessage({ pluginMessage: m }, '*');
+
+  function paint() {
+    $$('#color button').forEach(b => b.classList.toggle('on', b.dataset.v === s.color));
+    $$('#mode button').forEach(b => b.classList.toggle('on', b.dataset.v === s.mode));
+    $('#custom').classList.toggle('show', s.color === 'custom');
+    $('#customPick').value = s.customHex; $('#customHex').value = s.customHex;
+    $$('input[data-k]').forEach(i => { if (i.type === 'checkbox') i.checked = !!s[i.dataset.k]; else i.value = s[i.dataset.k]; });
+  }
+
+  // live preview: re-render already-linked layers while dragging
+  function changed() {
+    paint();
+    clearTimeout(timer);
+    timer = setTimeout(() => send({ type: 'settings', settings: s, apply: linked > 0, onlyLinked: true }), 60);
+  }
+
+  $$('#color button').forEach(b => b.onclick = () => {
+    s.color = b.dataset.v;
+    if (s.color === 'highlight') Object.assign(s, { padX: 3, padY: 0, radius: 0, mode: 'line', merge: false });
+    changed();
+  });
+  $$('#mode button').forEach(b => b.onclick = () => { s.mode = b.dataset.v; changed(); });
+  $('#customPick').oninput = (e) => { s.customHex = e.target.value; changed(); };
+  $('#customHex').onchange = (e) => { const v = e.target.value.trim(); if (/^#?[0-9a-f]{6}$/i.test(v)) { s.customHex = v[0] === '#' ? v : '#' + v; } changed(); };
+  $$('input[data-k]').forEach(i => {
+    i.addEventListener(i.type === 'checkbox' ? 'change' : 'input', () => {
+      s[i.dataset.k] = i.type === 'checkbox' ? i.checked : parseFloat(i.value) || 0;
+      changed();
+    });
+  });
+
+  $('#apply').onclick = () => send({ type: 'settings', settings: s, apply: true });
+  $('#remove').onclick = () => send({ type: 'remove' });
+  $('#refresh').onclick = () => send({ type: 'refresh-all' });
+
+
+  // ----- tabs -----
+  $$('.tabs button').forEach(b => b.onclick = () => {
+    $$('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+    $$('.panel').forEach(p => p.classList.toggle('on', p.id === 'panel-' + b.dataset.tab));
+  });
+
+  // ----- ASCII frame -----
+  let f = {};
+  let framed = 0;
+  let ftimer = null;
+  const PRESETS = {
+    ascii: ['+','-','+','|','|','+','-','+'], single: ['┌','─','┐','│','│','└','─','┘'],
+    double: ['╔','═','╗','║','║','╚','═','╝'], hash: ['#','#','#','#','#','#','#','#']
+  };
+  // Panel preview of the frame layer, drawn on a canvas. Widths come from the real font metrics
+  // of the source text's font when the panel knows it (the generated layer is cloned from that
+  // text); letter spacing is per glyph, like Figma's PERCENT letter spacing (% of font size).
+  const FSIZE = 20;   // preview font size; the generated layer's size does not change proportions
+  let FC = null;
+  function fctx() {
+    if (FC) return FC;
+    let fam = f.font || getComputedStyle($('#fpreview')).fontFamily;
+    let font = FSIZE + 'px ' + fam;
+    let known = !!f.font && document.fonts.check(font);
+    if (!known) { fam = 'monospace'; font = FSIZE + 'px monospace'; }
+    const cnv = document.createElement('canvas');
+    const g2 = cnv.getContext('2d');
+    const raw = new Map();
+    const adv = (ch) => {
+      if (ch === undefined) return 0;
+      if (!raw.has(ch)) { g2.font = font; const m = g2.measureText(ch); raw.set(ch, m.width || (m.actualBoundingBoxLeft || 0) + (m.actualBoundingBoxRight || 0)); }
+      return raw.get(ch);
+    };
+    const fPx = (str) => { let w = 0; for (const ch of str) w += adv(ch); return w; };
+    FC = { cnv, g2, font, fam, adv, fPx, known };
+    return FC;
+  }
+  fctx();
+  // Mirrors buildFrame() in code.js, but measures widths with canvas font metrics instead of
+  // character counts, so the preview lines up for proportional fonts like Geist Pixel.
+  // Rows are arrays of [text, extraPx] parts; extraPx is spread evenly over the part's glyphs
+  // (the same per-range letter spacing the plugin writes).
+  function buildPreviewRows(lines, f, c) {
+    const adv = c.adv, EPS = 0.05;
+    const preset = f.preset === 'custom'
+      ? [f.corner || '+', f.h || '-', f.corner || '+', f.v || '|', f.v || '|', f.corner || '+', f.h || '-', f.corner || '+']
+      : (PRESETS[f.preset] || PRESETS.ascii);
+    const [tl, t, tr, l, r, bl, b, br] = preset;
+    const padX = Math.max(0, Math.round(f.padX)), padY = Math.max(0, Math.round(f.padY));
+    const content = lines.map(x => x.replace(/\s+$/, ''));
+    for (let i = 0; i < padY; i++) { content.unshift(''); content.push(''); }
+    const hasTB = f.sides !== 'lr', hasLR = f.sides !== 'tb';
+    const title = hasTB ? (f.title || '') : '', pre = hasTB ? (f.prefix || '') : '', suf = hasTB ? (f.suffix || '') : '';
+    const pad = ' '.repeat(padX);
+    const spaceW = adv(' ') || 1;
+    const blank = (w) => {
+      if (w <= EPS) return ['', 0];
+      const n = Math.max(1, Math.round(w / spaceW));
+      return [' '.repeat(n), w - n * spaceW];
+    };
+    const fill = (chh, w) => {
+      const unit = chh ? adv(chh) : 0;
+      if (unit <= EPS || w <= EPS) return ['', 0];
+      const n = Math.max(1, Math.round(w / unit));
+      return [chh.repeat(n), w - n * unit];
+    };
+    const sL = hasTB && hasLR ? Math.max(0, (adv(tl) - adv(l)) / 2) : 0;
+    const sR = hasTB && hasLR ? Math.max(0, (adv(tr) - adv(r)) / 2) : 0;
+    const leadW = adv(pre) + (hasLR ? sL : adv(tl));
+    const lead = blank(leadW);
+    const sideL = hasLR ? l : '', sideR = hasLR ? r : '';
+    const rightW = hasLR ? sR : adv(tr);
+    const nat = content.map(line => leadW + adv(sideL + pad + line + pad + sideR));
+    let E = Math.max.apply(null, nat.concat([0])) + rightW;
+    if (hasTB) {
+      const cw = t ? adv(t) : 0;
+      E = Math.max(E, adv(pre + tl + title + tr) + (title ? 6 : 1) * cw);
+    }
+    const rows = [];
+    const border = (cl, chh, cr, withTitle) => {
+      const row = [[pre + cl, 0]];
+      if (withTitle) {
+        const unit = chh ? adv(chh) : 0;
+        const avail = E - adv(pre + cl + title + cr);
+        const n = unit > EPS ? Math.max(2, Math.round(avail / unit)) : 0;
+        const nl = f.titleAlign === 'center' ? Math.floor(n / 2) : Math.min(3, n);
+        const each = n ? (avail - n * unit) / n : 0;
+        row.push([chh.repeat(nl), each * nl], [title, 0], [chh.repeat(n - nl), each * (n - nl)]);
+      } else row.push(fill(chh, E - adv(pre + cl + cr)));
+      row.push([cr + suf, 0]);
+      return row;
+    };
+    if (hasTB) rows.push(border(tl, t, tr, !!title));
+    content.forEach((line, i) => {
+      if (!hasLR) { rows.push(line ? [lead, [pad + line, 0]] : []); return; }
+      const avail = E - rightW - nat[i];
+      let k = Math.round(avail / spaceW);
+      if (k < 1 && padX === 0 && avail > EPS) k = 1;
+      k = Math.max(0, k);
+      rows.push([lead, [sideL + pad + line, 0], [' '.repeat(padX + k), avail - k * spaceW], [sideR, 0]]);
+    });
+    if (hasTB) rows.push(border(bl, b, br, false));
+    return rows;
+  }
+  function preview() {
+    const lines = ['When "who I am in others\' eyes"', 'differs from "who I am in my own,"', '这段是示例文字'];
+    drawFramePreview(buildPreviewRows(lines, f, fctx()));
+  }
+  function drawFramePreview(rows) {
+    const box = $('#fpreview');
+    const c = fctx(), g = c.g2;
+    const lineH = 1.25 * FSIZE, pad = 8;
+    const rowW = (parts) => parts.reduce((n, [txt, extra]) => n + c.fPx(txt) + extra, 0);
+    const Wp = Math.ceil(Math.max(0, ...rows.map(rowW))) + 2 * pad + 4;
+    const Hp = rows.length * lineH + 2 * pad;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    c.cnv.width = Math.round(Wp * dpr); c.cnv.height = Math.round(Hp * dpr);
+    c.cnv.style.width = Wp + 'px'; c.cnv.style.height = Hp + 'px';
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = '#000'; g.fillRect(0, 0, Wp, Hp);
+    g.font = c.font; g.fillStyle = '#fff'; g.textBaseline = 'top';
+    rows.forEach((parts, i) => {
+      let x = pad;
+      for (const [txt, extra] of parts) {
+        if (!txt) continue;
+        const glyphs = Array.from(txt);
+        const step = glyphs.length ? extra / glyphs.length : 0;
+        for (const ch of glyphs) { g.fillText(ch, x, pad + i * lineH); x += c.adv(ch) + step; }
+      }
+    });
+    box.replaceChildren(c.cnv);
+    box.style.whiteSpace = 'normal';
+    box.title = c.known ? '' : '本机没有安装 ' + (f.font || '') + '，预览用等宽字体近似';
+  }
+  function fpaint() {
+    $$('#fsides button').forEach(b => b.classList.toggle('on', b.dataset.v === f.sides));
+    $$('#fpreset button').forEach(b => b.classList.toggle('on', b.dataset.v === f.preset));
+    $('#fcustom').classList.toggle('show', f.preset === 'custom');
+    $$('[data-f]').forEach(i => {
+      if (document.activeElement === i && i.type === 'text') return;
+      if (i.type === 'checkbox') i.checked = !!f[i.dataset.f]; else i.value = f[i.dataset.f];
+    });
+    preview();
+  }
+  function fchanged() {
+    fpaint();
+    clearTimeout(ftimer);
+    ftimer = setTimeout(() => send({ type: 'frame-settings', frame: f, apply: framed > 0, onlyLinked: true }), 80);
+  }
+  $$('#fsides button').forEach(b => b.onclick = () => { f.sides = b.dataset.v; fchanged(); });
+  $$('#fpreset button').forEach(b => b.onclick = () => { f.preset = b.dataset.v; fchanged(); });
+  $$('[data-f]').forEach(i => {
+    const ev = i.type === 'checkbox' || i.tagName === 'SELECT' ? 'change' : 'input';
+    i.addEventListener(ev, () => {
+      const k = i.dataset.f;
+      if (i.type === 'checkbox') f[k] = i.checked;
+      else if (i.type === 'range' || i.type === 'number') f[k] = parseFloat(i.value) || 0;
+      else f[k] = i.value;
+      fchanged();
+    });
+  });
+  $('#fapply').onclick = () => send({ type: 'frame-settings', frame: f, apply: true });
+  $('#fremove').onclick = () => send({ type: 'frame-remove' });
+
+  // ----- pixel image -----
+  let px = {};
+  let pxSel = { srcId: null, linked: false };
+  let pxSrc = null;            // { id, img, W, H, canvas }
+  let pxResult = null;
+  let pxSeq = 0;
+  let pxTimer = null;
+  let pxLoading = null;
+  const pxChanged = new Set();
+  const pxTabOn = () => $('#panel-px').classList.contains('on');
+
+  function pxPaint() {
+    $$('[data-p]').forEach(i => {
+      if (i.type === 'checkbox') i.checked = !!px[i.dataset.p];
+      else if (document.activeElement !== i || i.type === 'range') i.value = px[i.dataset.p];
+    });
+    $$('#pxedge button').forEach(b => b.classList.toggle('on', (b.dataset.v === '1') === !!px.noiseEdge));
+    $('#pxedgew').style.display = px.noiseEdge ? '' : 'none';
+    $$('#panel-px [data-seg]').forEach(g => Array.from(g.children).forEach(b => b.classList.toggle('on', b.dataset.v === px[g.dataset.seg])));
+    const mode = px.subject === 'auto' ? (pxResult && pxResult.mode) : px.subject;
+    $('#pxbg').style.display = mode === 'bg' ? '' : 'none';
+    $('#pxown').style.display = px.lineOwn ? '' : 'none';
+  }
+  function pxStatus() {
+    const el = $('#pxstatus');
+    if (!pxSel.srcId) {
+      el.textContent = pxSel.reason === 'multi' ? '一次只能处理一个图层'
+        : pxSel.reason === 'nosrc' ? '原图已被删除，不能重新生成；两层的颜色和位置仍可直接改'
+        : '选中一张图片或任意图层';
+    } else if (!pxSrc || pxSrc.id !== pxSel.srcId) {
+      el.textContent = '读取中…';
+    } else {
+      const r = pxResult;
+      const names = { alpha: '透明底', bg: '去背景色', lum: '按亮度' };
+      el.textContent = (pxSel.linked ? '已生成，拖动滑杆实时更新' : '预览中，点「生成」放到画布')
+        + (r ? ` · ${r.cols}×${r.rows} 格 · 主体：${px.subject === 'auto' ? '自动→' : ''}${names[r.mode]}` : '');
+    }
+  }
+  function pxDraw() {
+    const cv = $('#pxpreview'), ctx = cv.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    if (!pxSrc || pxSrc.id !== pxSel.srcId) return;
+    const m = 0.08, k = Math.min(cv.width * (1 - 2 * m) / pxSrc.W, cv.height * (1 - 2 * m) / pxSrc.H);
+    ctx.setTransform(k, 0, 0, k, (cv.width - pxSrc.W * k) / 2, (cv.height - pxSrc.H * k) / 2);
+    ctx.globalAlpha = 0.18;
+    ctx.drawImage(pxSrc.canvas, 0, 0, pxSrc.W, pxSrc.H);
+    ctx.globalAlpha = 1;
+    const r = pxResult;
+    if (!r) return;
+    if (r.fill) {
+      ctx.save(); ctx.translate(r.fill.x, r.fill.y);
+      ctx.globalAlpha = px.fillOpacity / 100; ctx.fillStyle = px.fillColor;
+      ctx.fill(new Path2D(r.fill.data), 'nonzero'); ctx.restore();
+    }
+    if (r.line) {
+      ctx.save(); ctx.translate(r.line.x + px.offX, r.line.y + px.offY);
+      ctx.strokeStyle = px.lineColor; ctx.lineWidth = px.lineWeight; ctx.lineJoin = 'miter';
+      ctx.stroke(new Path2D(r.line.data)); ctx.restore();
+    }
+  }
+  function pxRecompute() {
+    pxResult = pxSrc && pxSrc.id === pxSel.srcId ? pxCompute(pxSrc.img, pxSrc.W, pxSrc.H, px) : null;
+    pxDraw();
+    pxStatus();
+    pxPaint();
+  }
+  function pxSend(create) {
+    if (!pxResult || !pxSrc || pxSrc.id !== pxSel.srcId) return;
+    send({ type: 'pixel-apply', srcId: pxSrc.id, params: px, changed: Array.from(pxChanged), create: !!create,
+           seq: pxSeq, fill: pxResult.fill, line: pxResult.line });
+    pxChanged.clear();
+  }
+  function pxEdited(key) {
+    pxSeq++;
+    pxChanged.add(key);
+    pxPaint();
+    clearTimeout(pxTimer);
+    pxTimer = setTimeout(() => {
+      pxRecompute();
+      if (pxSel.linked) pxSend(false); else send({ type: 'pixel-settings', params: px });
+    }, 40);
+  }
+  function pxRequest(force) {
+    if (!pxTabOn() || !pxSel.srcId) return;
+    if (!force && ((pxSrc && pxSrc.id === pxSel.srcId) || pxLoading === pxSel.srcId)) return;
+    pxLoading = pxSel.srcId;
+    pxStatus();
+    send({ type: 'pixel-load' });
+  }
+  async function pxDecode(m) {
+    const blob = new Blob([m.bytes], { type: 'image/png' });
+    const bmp = await createImageBitmap(blob);
+    const canvas = document.createElement('canvas');
+    canvas.width = bmp.width; canvas.height = bmp.height;
+    const c = canvas.getContext('2d', { willReadFrequently: true });
+    c.drawImage(bmp, 0, 0);
+    pxSrc = { id: m.srcId, img: c.getImageData(0, 0, canvas.width, canvas.height), W: m.w, H: m.h, canvas };
+    if (pxLoading === m.srcId) pxLoading = null;
+    pxRecompute();
+  }
+
+  $$('[data-p]').forEach(i => {
+    const ev = i.type === 'checkbox' ? 'change' : 'input';
+    i.addEventListener(ev, () => {
+      const k = i.dataset.p;
+      if (i.type === 'checkbox') px[k] = i.checked;
+      else if (i.type === 'color') px[k] = i.value.toUpperCase();
+      else { const v = parseFloat(i.value); if (isNaN(v)) return; px[k] = v; }
+      pxEdited(k);
+    });
+  });
+  $$('#pxedge button').forEach(b => b.onclick = () => { px.noiseEdge = b.dataset.v === '1'; pxEdited('noiseEdge'); });
+  $$('#panel-px [data-seg]').forEach(g => Array.from(g.children).forEach(b => b.onclick = () => { px[g.dataset.seg] = b.dataset.v; pxEdited(g.dataset.seg); }));
+  $('#pxapply').onclick = () => { clearTimeout(pxTimer); pxRecompute(); pxSend(true); };
+  $('#pxreload').onclick = () => pxRequest(true);
+  $('#pxremove').onclick = () => send({ type: 'pixel-remove' });
+  $('[data-tab=px]').addEventListener('click', () => pxRequest(false));
+
+  function pxOnMessage(m) {
+    if (m.type === 'pixel-settings') { px = m.params; pxPaint(); }
+    if (m.type === 'pixel-selection') {
+      const echo = m.seq !== undefined;
+      if (echo && m.seq !== pxSeq) { pxSel.linked = m.linked; pxStatus(); return; }  // user kept dragging
+      const sameSrc = m.srcId === pxSel.srcId;
+      pxSel = m;
+      if (m.linked && m.params) { px = m.params; pxPaint(); }
+      if (!echo) pxChanged.clear();
+      if (!m.srcId) { pxResult = null; pxDraw(); pxStatus(); return; }
+      if (pxSrc && pxSrc.id === m.srcId) { if (!echo || !sameSrc) pxRecompute(); else { pxDraw(); pxStatus(); } }
+      else { pxDraw(); pxStatus(); pxRequest(false); }
+    }
+    if (m.type === 'pixel-image') pxDecode(m);
+  }
+
+  onmessage = (e) => {
+    const m = e.data.pluginMessage; if (!m) return;
+    pxOnMessage(m);
+    if (m.type === 'settings') { s = m.settings; paint(); }
+    if (m.type === 'frame-settings') { f = m.frame; if (m.font) f.font = m.font; if (m.size) f.size = m.size; FC = null; fctx(); preview(); fpaint(); }
+    if (m.type === 'selection') {
+      linked = m.linked;
+      framed = m.framed || 0;
+      $('#fstatus').textContent = m.count === 0 ? '选中文本图层' : `已选 ${m.count} 个文本 · ${framed} 个已有边框文本`;
+      $('#status').textContent = m.count === 0 ? '选中文本图层' : `已选 ${m.count} 个文本 · ${m.linked} 个已有背景`;
+    }
+  };
+</script>
