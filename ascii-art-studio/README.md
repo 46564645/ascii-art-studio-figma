@@ -1,6 +1,6 @@
 # ASCII Art Studio
 
-A Figma plugin for **ASCII art, pixel art and text highlights** — turns text and images into editable, adjustable layers. No rasterized exports. Three tools in one panel:
+A Figma plugin for **ASCII art, pixel art and text highlights** — turns text and images into editable, adjustable layers. No rasterized exports. Four tools in one panel:
 
 ![Cover](assets/cover.png)
 
@@ -47,6 +47,17 @@ Generate black, white, highlight-yellow or any custom color blocks behind your t
 
 ![Text backgrounds](assets/demo-text-bg.png)
 
+### 4. Pixel gradient grid
+
+Quantize a selected layer — or a pure gradient field — into an editable pixel grid. Output is either one merged vector (one path per color) or individually editable cells.
+
+- Four modes: **map** (image luminance onto your gradient), **spatial** (pure gradient fields: linear / radial / angular / diamond), **color** (source colors quantized directly), **bar** (two-color percentage split with a dithered edge)
+- Gradient stop editor: double-click to add stops, drag out to delete, per-stop color/opacity/position, presets (GameBoy, dusk, cyber, vapor, mono), reverse
+- Levels quantization with Bayer or random dithering; brightest level can be left empty; invert for a negative
+- Up to 64 × 64 cells (4096 max); cell size and gap adjustable; rows can auto-follow the image aspect ratio
+- Live preview follows the canvas selection while this tab is open; nearest-neighbor sampling for pixel-art sources
+- "Update in place" replaces the previous output instead of creating a new one
+
 ## Install
 
 1. Open **Figma Desktop** → menu → **Plugins** → **Development** → **Import plugin from manifest…**
@@ -61,11 +72,12 @@ git clone https://github.com/<your-handle>/figma-text-block-bg-plugin.git
 
 ## Interface
 
-Three tabs in one panel:
+Four tabs in one panel:
 
 1. **Text backgrounds** — black/white/highlight blocks behind text, live-adjustable.
 2. **ASCII frames** — a separate editable frame layer beside your text.
 3. **Pixel images** — noisy pixel fill + offset outline as native vectors.
+4. **Pixel grid** — gradient-mapped pixel mesh from any layer or pure gradient fields.
 
 ## Notes & limitations
 

@@ -13,7 +13,7 @@ const pending = new Set();
 const pendingFrames = new Set();
 let pendingTimer = null;
 
-figma.showUI(__html__, { width: 300, height: 720, themeColors: true });
+figma.showUI(__html__, { width: 320, height: 720, themeColors: true });
 
 (async () => {
   const saved = await figma.clientStorage.getAsync('settings');
@@ -25,6 +25,8 @@ figma.showUI(__html__, { width: 300, height: 720, themeColors: true });
   const savedPixel = await figma.clientStorage.getAsync('pixel');
   if (savedPixel) pixelSettings = Object.assign({}, PX_DEFAULTS, savedPixel);
   figma.ui.postMessage({ type: 'pixel-settings', params: pixelSettings });
+  const savedGrid = await figma.clientStorage.getAsync('pxgrid-state');
+  if (savedGrid) figma.ui.postMessage({ type: 'grid-state', state: savedGrid });
   sendSelectionInfo();
   sendPixelInfo();
 })();
@@ -842,6 +844,196 @@ async function removePixel() {
   await sendPixelInfo();
 }
 
+// ---------- Pixel grid: gradient-mapped pixel mesh over any layer ----------
+const GKEY = 'pxgrid';
+const G_MAX_CELLS = 4096;
+const G_EXPORT_MAX = 256; // 采样最多 64×64，256px 导出足够
+const G_MODE_LABEL = { map: '映射', spatial: '渐变', color: '原色', bar: '百分条' };
+let gridSeq = 0;
+let gridTimer = null;
+let gridLastId = null;   // 上次生成的节点 id，用于"原地更新"
+let gridActive = false;  // 「像素渐变」页签在前台时才跟随选中自动读取
+
+// 8 位 hex（可带 alpha 通道）→ RGBA 0-1
+function parseHexA(h) {
+  h = String(h || '#000').replace('#', '');
+  if (h.length === 3 || h.length === 4) h = h.split('').map(c => c + c).join('');
+  const r = parseInt(h.slice(0, 2), 16) / 255;
+  const g = parseInt(h.slice(2, 4), 16) / 255;
+  const b = parseInt(h.slice(4, 6), 16) / 255;
+  const a = h.length >= 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1;
+  return { r: r || 0, g: g || 0, b: b || 0, a: isNaN(a) ? 1 : a };
+}
+
+// 向上遍历父级：选中生成结果内部的任何节点都视为"我们自己的产物"
+function gridIsOurs(n) {
+  for (let p = n; p; p = p.parent) {
+    if (p.getPluginData && p.getPluginData(GKEY) === '1') return true;
+  }
+  return false;
+}
+
+async function gridGrab(force) {
+  const seq = ++gridSeq;
+  const n = figma.currentPage.selection[0];
+  if (!n) {
+    figma.ui.postMessage({ type: 'grid-nosel' });
+    return;
+  }
+  if (!force && gridIsOurs(n)) return; // 自动读取跳过自己的生成物；手动点"读取"仍可采样
+  figma.ui.postMessage({ type: 'grid-grabbing' });
+  try {
+    const maxDim = Math.max(n.width, n.height) || 1;
+    const scale = Math.min(1, G_EXPORT_MAX / maxDim);
+    const bytes = await n.exportAsync({ format: 'PNG', constraint: { type: 'SCALE', value: scale } });
+    if (seq !== gridSeq) return;
+    const bb = n.absoluteBoundingBox;
+    figma.ui.postMessage({
+      type: 'grid-img',
+      bytes: bytes,
+      w: n.width, h: n.height,
+      x: bb ? bb.x : n.x, y: bb ? bb.y : n.y,
+      aw: bb ? bb.width : n.width,
+      name: n.name,
+      n: figma.currentPage.selection.length,
+    });
+  } catch (e) {
+    if (seq !== gridSeq) return;
+    figma.notify('这个图层导不出图片，换一个再试');
+    figma.ui.postMessage({ type: 'grid-nosel', err: true });
+  }
+}
+
+function gridPlace(node, x, y) {
+  if (typeof x === 'number' && typeof y === 'number') {
+    node.x = x; node.y = y;
+  } else {
+    const c = figma.viewport.center;
+    node.x = c.x - node.width / 2;
+    node.y = c.y - node.height / 2;
+  }
+}
+
+// 每个颜色合并为一条 path（同行连续格合并成长条），createNodeFromSvg 一次生成
+function buildGridFlat(cells, cols, rows, cell, gap, colors, prefix) {
+  const s = Math.max(0.5, cell * (1 - gap));
+  const byRow = colors.map(() => new Map());
+  for (const [cx, cy, k] of cells) {
+    let a = byRow[k].get(cy);
+    if (!a) byRow[k].set(cy, (a = []));
+    a.push(cx);
+  }
+  const used = [];
+  let paths = '';
+  colors.forEach((hex, k) => {
+    const m = byRow[k];
+    if (!m.size) return;
+    used.push(k);
+    let d = '';
+    for (const [ry, xs] of m) {
+      xs.sort((a, b) => a - b);
+      let x0 = xs[0], prev = xs[0];
+      const emit = (a, b) => {
+        const w = (b - a) * cell + s;
+        d += `M${round2(a * cell)} ${round2(ry * cell)}h${round2(w)}v${round2(s)}h${round2(-w)}z`;
+      };
+      for (let i = 1; i < xs.length; i++) {
+        const xv = xs[i];
+        if (xv === prev + 1) { prev = xv; continue; }
+        emit(x0, prev); x0 = xv; prev = xv;
+      }
+      emit(x0, prev);
+    }
+    const op = hex.length > 7 ? parseInt(hex.slice(7, 9), 16) / 255 : 1;
+    paths += `<path d="${d}" fill="${hex.slice(0, 7)}"${op < 1 ? ` fill-opacity="${round2(op)}"` : ''}/>`;
+  });
+  if (!paths) return null;
+  const W = round2(cols * cell), H = round2(rows * cell);
+  const node = figma.createNodeFromSvg(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${paths}</svg>`
+  );
+  node.name = 'Pixel Grid';
+  node.fills = [];
+  node.clipsContent = false;
+  used.forEach((k, i) => {
+    const ch = node.children[i];
+    if (ch) ch.name = prefix + ' ' + (k + 1) + ' ' + colors[k];
+  });
+  node.setPluginData(GKEY, '1');
+  return node;
+}
+
+// 备用方案：每格一个矩形（颜色数 ≤32 时按颜色分组）。cell 取 0.5 的下限保证小格不消失
+function buildGridRects(cells, cols, rows, cell, gap, colors, prefix) {
+  const s = Math.max(0.5, cell * (1 - gap));
+  const frame = figma.createFrame();
+  frame.name = 'Pixel Grid';
+  frame.fills = [];
+  frame.clipsContent = false;
+  frame.resize(cols * cell, rows * cell);
+  frame.setPluginData(GKEY, '1');
+  const groups = colors.map(() => []);
+  for (const [cx, cy, k] of cells) {
+    const r = figma.createRectangle();
+    r.resize(s, s);
+    r.x = cx * cell;
+    r.y = cy * cell;
+    const col = parseHexA(colors[k]);
+    r.fills = [{ type: 'SOLID', color: { r: col.r, g: col.g, b: col.b }, opacity: col.a }];
+    r.strokes = [];
+    frame.appendChild(r);
+    groups[k].push(r);
+  }
+  if (colors.length <= 32) {
+    try {
+      groups.forEach((g, k) => {
+        if (g.length) {
+          const grp = figma.group(g, frame);
+          grp.name = prefix + ' ' + (k + 1) + ' ' + colors[k];
+        }
+      });
+    } catch (e) {}
+  }
+  return frame;
+}
+
+async function applyGridBuild(msg) {
+  const fail = (t) => { figma.notify(t); figma.ui.postMessage({ type: 'grid-built', ok: false, msg: t }); };
+  if (!msg.cells || msg.cells.length === 0) { fail('没有格子可生成'); return; }
+  if (msg.cells.length > G_MAX_CELLS) { fail('格子超过 ' + G_MAX_CELLS + '，请减少列数'); return; }
+  const prefix = msg.mode === 'color' ? 'color' : 'stop';
+  try {
+    let px = msg.x, py = msg.y;
+    if (msg.upd && gridLastId) { // 原地更新：沿用旧位置，替换旧节点
+      try {
+        const old = await figma.getNodeByIdAsync(gridLastId);
+        if (old && !old.removed && old.parent && old.getPluginData(GKEY) === '1') {
+          const bb = old.absoluteBoundingBox;
+          px = bb ? bb.x : old.x; py = bb ? bb.y : old.y;
+          old.remove();
+        }
+      } catch (e) {}
+    }
+    let node = null, flat = false;
+    if (msg.out !== 'cells') {
+      try { node = buildGridFlat(msg.cells, msg.cols, msg.rows, msg.cell, msg.gap, msg.colors, prefix); flat = !!node; }
+      catch (e) {}
+    }
+    if (!node) node = buildGridRects(msg.cells, msg.cols, msg.rows, msg.cell, msg.gap, msg.colors, prefix);
+    node.name = 'Pixel Grid · ' + (G_MODE_LABEL[msg.mode] || '') + ' ' + msg.cols + '×' + msg.rows;
+    gridPlace(node, px, py);
+    gridLastId = node.id;
+    figma.currentPage.selection = [node];
+    figma.viewport.scrollAndZoomIntoView([node]);
+    figma.notify('生成了 ' + msg.cells.length + ' 个格子' + (flat ? '（已合并为矢量）' : ''));
+    figma.ui.postMessage({ type: 'grid-built', ok: true, count: msg.cells.length, flat: flat });
+  } catch (e) {
+    const t = '生成失败：' + ((e && e.message) || e);
+    figma.notify(t);
+    figma.ui.postMessage({ type: 'grid-built', ok: false, msg: t });
+  }
+}
+
 // ---------- selection ----------
 async function resolveTexts(nodes) {
   const out = new Map();
@@ -897,7 +1089,15 @@ function run(fn) {
   return chain;
 }
 
-figma.on('selectionchange', () => { sendSelectionInfo(); sendPixelInfo(); });
+figma.on('selectionchange', () => {
+  sendSelectionInfo();
+  sendPixelInfo();
+  // 像素渐变页签在前台时，跟随选中自动重采样（跳过自己的生成物）
+  if (gridActive) {
+    if (gridTimer) clearTimeout(gridTimer);
+    gridTimer = setTimeout(() => gridGrab(false), 120);
+  }
+});
 
 figma.ui.onmessage = (msg) => {
   if (msg.type === 'settings') {
@@ -940,6 +1140,19 @@ figma.ui.onmessage = (msg) => {
     queuePixel(msg);
   } else if (msg.type === 'pixel-remove') {
     removePixel();
+  } else if (msg.type === 'grid-active') {
+    gridActive = !!msg.active;
+    if (gridActive) gridGrab(false);
+  } else if (msg.type === 'grid-grab') {
+    gridGrab(true);
+  } else if (msg.type === 'grid-save') {
+    try { figma.clientStorage.setAsync('pxgrid-state', msg.state); } catch (e) {}
+  } else if (msg.type === 'grid-ready') {
+    figma.clientStorage.getAsync('pxgrid-state').then(function (st) {
+      figma.ui.postMessage({ type: 'grid-state', state: st || null });
+    });
+  } else if (msg.type === 'grid-build') {
+    applyGridBuild(msg);
   } else if (msg.type === 'frame-remove') {
     run(async () => {
       const sources = await resolveSources(figma.currentPage.selection);

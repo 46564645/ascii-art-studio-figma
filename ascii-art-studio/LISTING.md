@@ -7,7 +7,7 @@ Everything you paste into the Figma desktop publish form (Plugins → Publish).
 | Field | Value |
 |---|---|
 | **Name** | ASCII Art Studio |
-| **Tagline** (short, one line) | Editable ASCII frames, pixel vectors and text highlights — live and adjustable in Figma. |
+| **Tagline** (short, one line) | Editable ASCII frames, pixel vectors, gradient grids and text highlights — live and adjustable in Figma. |
 | **Category** | Productivity (fallback: Design) |
 | **Support contact** | <your-email-or-link> ← replace before publishing |
 | **Network access** | None — the plugin declares `networkAccess.allowedDomains: ["none"]`; state that in the description. |
@@ -23,6 +23,8 @@ ASCII Art Studio turns text and images into editable, adjustable Figma layers �
 **Pixel image vectors** — Turn any image into two native vector layers: a noisy pixel fill and an offset outline. Subject extraction handles transparent, solid-color and busy backgrounds automatically. Adjustable pixel size, brightness threshold, noise, outline weight/offset, and independent outline grid settings. Parameters are remembered per group, so you can tweak and regenerate anytime; manual canvas edits are preserved.
 
 **Text background blocks** — Generate black, white, highlight or custom color blocks behind any text, per line or as one block. Padding, corner radius, opacity and automatic text color inversion. Handles mixed CJK text and automatic line wraps. Batch-process a whole page.
+
+**Pixel gradient grid** — Quantize any layer or a pure gradient field into an editable pixel grid. Four modes (luminance map, gradient field, source colors, percentage bar), a gradient-stop editor with presets, Bayer/random dithering and merged-vector or per-cell output. Up to 64 × 64 cells with live preview and in-place updates.
 
 Works fully offline with live canvas updates while the plugin window is open.
 
@@ -49,5 +51,5 @@ Works fully offline with live canvas updates while the plugin window is open.
 
 - [ ] Replace the support contact above
 - [ ] Plugin name final (rename everywhere if changed: `manifest.json`, README, listing)
-- [ ] Run all three features once in real Figma on your own files
+- [ ] Run all four features once in real Figma on your own files
 - [ ] GitHub repo is public with this README
